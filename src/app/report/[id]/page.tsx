@@ -52,18 +52,19 @@ const riskColorMap = {
 };
 
 export default function ReportPage({ params }: { params: { id: string } }) {
+  const { id } = params;
   const { user } = useUser();
   const firestore = useFirestore();
 
   const reportRef = useMemoFirebase(() => {
     if (!user) return null;
-    return doc(firestore, 'users', user.uid, 'analysisReports', params.id);
-  }, [firestore, user, params.id]);
+    return doc(firestore, 'users', user.uid, 'analysisReports', id);
+  }, [firestore, user, id]);
 
   const reportItemsRef = useMemoFirebase(() => {
     if (!reportRef) return null;
     return collection(firestore, reportRef.path, 'reportItems');
-  }, [firestore, reportRef]);
+  }, [reportRef]);
 
   const { data: report, isLoading: isReportLoading } =
     useDoc<AnalysisReport>(reportRef);
