@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle } from 'lucide-react';
 
 const steps = [
@@ -12,11 +12,20 @@ const steps = [
   'Finalizing report...',
 ];
 
-export default function ProcessingPage() {
+function ProcessingComponent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const reportId = searchParams.get('reportId');
   const [currentStep, setCurrentStep] = useState(0);
 
   useEffect(() => {
+    if (!reportId) {
+      // If there's no report ID, maybe something went wrong.
+      // Redirect to dashboard after a short delay.
+      const timeout = setTimeout(() => router.replace('/dashboard'), 3000);
+      return () => clearTimeout(timeout);
+    }
+
     const stepInterval = setInterval(() => {
       setCurrentStep((prevStep) => {
         if (prevStep < steps.length - 1) {
@@ -25,19 +34,17 @@ export default function ProcessingPage() {
         clearInterval(stepInterval);
         return prevStep;
       });
-    }, 1000);
+    }, 800);
 
     const redirectTimeout = setTimeout(() => {
-      // In a real app, you would get a report ID from the server
-      const mockReportId = '12345';
-      router.replace(`/report/${mockReportId}`);
-    }, (steps.length + 1) * 1000);
+      router.replace(`/report/${reportId}`);
+    }, (steps.length + 1) * 800);
 
     return () => {
       clearInterval(stepInterval);
       clearTimeout(redirectTimeout);
     };
-  }, [router]);
+  }, [router, reportId]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
@@ -70,4 +77,12 @@ export default function ProcessingPage() {
       </div>
     </div>
   );
+}
+
+export default function ProcessingPage() {
+    return (
+        <Suspense fallback={<div>Loading...</div>}>
+            <ProcessingComponent />
+        </Suspense>
+    )
 }

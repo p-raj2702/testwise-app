@@ -149,6 +149,10 @@
         "isSaved": {
           "type": "boolean",
           "description": "A flag indicating if the user has marked this report as saved for quick access in their dashboard."
+        },
+        "testCount": {
+          "type": "number",
+          "description": "The total number of tests analyzed in this report."
         }
       },
       "required": [
@@ -161,7 +165,8 @@
         "medicalUrgencyLevel",
         "summaryVerdict",
         "downloadUrl",
-        "isSaved"
+        "isSaved",
+        "testCount"
       ]
     },
     "ReportItem": {
@@ -222,8 +227,7 @@
         "evidenceLevel",
         "decisionExplanation",
         "whenBecomesNecessary",
-        "watchfulWaitingPossible",
-        "clinicalGuidelineIds"
+        "watchfulWaitingPossible"
       ]
     },
     "ClinicalGuideline": {

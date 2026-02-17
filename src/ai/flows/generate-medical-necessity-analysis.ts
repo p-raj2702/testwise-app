@@ -21,14 +21,12 @@ export type GenerateMedicalNecessityAnalysisInput = z.infer<typeof GenerateMedic
 
 const TestNecessityAnalysisSchema = z.object({
   testName: z.string().describe('The exact name of the medical test analyzed.'),
-  necessity: z.enum(['Necessary', 'Optional', 'Not Routinely Recommended']).describe('The medical necessity of the test based on clinical guidelines.'),
+  necessityBadge: z.enum(['Necessary', 'Optional', 'Not Routinely Recommended']).describe('The medical necessity of the test based on clinical guidelines.'),
   evidenceLevel: z.enum(['High', 'Moderate', 'Low']).describe('The level of evidence (High, Moderate, or Low) supporting the necessity decision for the test.'),
-  explanation: z.string().describe(`A detailed explanation for the medical necessity decision. This explanation must:
-    - Clearly state why the necessity decision (e.g., "Necessary", "Optional") was made, referencing global clinical guidelines and considering the patient's age, gender, and provided symptoms.
-    - Describe specific conditions or scenarios under which the test might become necessary, if it is currently "Optional" or "Not Routinely Recommended".
-    - Indicate whether "watchful waiting" is a possible and safe approach for the condition or test in question.
-    - Suggest any lower-cost, equally effective alternative diagnostic approaches or tests, if applicable.
-    The explanation should maintain a transparent, non-judgmental, medically credible, calm, and reassuring tone, avoiding technical jargon and focusing on clarity for a patient audience.`),
+  decisionExplanation: z.string().describe(`A detailed explanation for the medical necessity decision. This explanation must clearly state why the necessity decision was made, referencing global clinical guidelines and considering the patient's age, gender, and provided symptoms.`),
+  whenBecomesNecessary: z.string().describe("Information on specific conditions or symptoms under which the test would become necessary, if it is currently 'Optional' or 'Not Routinely Recommended'."),
+  watchfulWaitingPossible: z.boolean().describe("Indicates if a 'watchful waiting' approach is a medically acceptable alternative for this test."),
+  lowerCostAlternative: z.string().describe("Description of any medically sound, lower-cost alternative tests or approaches. If none, state 'None'.")
 });
 
 const GenerateMedicalNecessityAnalysisOutputSchema = z.array(TestNecessityAnalysisSchema);
@@ -54,30 +52,14 @@ Their reported symptoms are: {{{symptoms}}}
 No specific symptoms were provided by the patient.
 {{/if}}
 
-You are requested to analyze the following medical tests for necessity based on the provided patient information and current clinical guidelines. For each test, determine its medical necessity, the evidence level supporting your decision, and provide a detailed explanation.
+You are requested to analyze the following medical tests for necessity based on the provided patient information and current clinical guidelines. For each test, provide a detailed, structured analysis.
 
 List of Tests to Analyze:
 {{#each tests}}
 - {{this}}
 {{/each}}
 
-Please provide your response strictly in a JSON array format, where each object in the array represents an analysis for one test and adheres to the following structure:
-
-Your response should be a JSON array of objects, similar to this example:
-[
-  {
-    "testName": "Complete Blood Count (CBC)",
-    "necessity": "Necessary",
-    "evidenceLevel": "High",
-    "explanation": "A Complete Blood Count (CBC) is generally necessary for a {{age}}-year-old {{gender}} with the provided symptoms to assess overall health and screen for a wide range of disorders, including anemia, infection, and inflammation. Clinical guidelines strongly recommend CBC as a foundational diagnostic tool in most initial health assessments and symptom investigations. Watchful waiting is not applicable as this is a foundational diagnostic. No lower-cost alternatives provide the same comprehensive information."
-  },
-  {
-    "testName": "MRI of the Brain",
-    "necessity": "Optional",
-    "evidenceLevel": "Moderate",
-    "explanation": "An MRI of the Brain for a {{age}}-year-old {{gender}} without specific neurological symptoms ({{#if symptoms}}though some symptoms were provided, they do not strongly indicate a need for immediate MRI{{else}}and no symptoms provided{{/if}}) is often considered optional. Clinical guidelines suggest MRI for specific indications such as persistent severe headaches with focal neurological deficits, seizures of new onset, or suspected stroke/tumor. If symptoms are mild or non-specific, watchful waiting with symptom monitoring and initial less invasive tests (e.g., neurological exam, basic blood tests) may be appropriate. Lower-cost alternatives like CT scans may be considered for certain urgent indications, but MRI offers better soft tissue contrast for detailed brain imaging."
-  }
-]
+Please provide your response strictly in a JSON array format, where each object in the array represents an analysis for one test and adheres to the specified schema. Ensure all fields are populated accurately based on evidence. For boolean fields, return true or false.
 `
 });
 

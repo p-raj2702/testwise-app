@@ -23,17 +23,35 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { UploadCloud, File, X, Shield, FileCheck2 } from 'lucide-react';
-import { Progress } from '@/components/ui/progress';
+import { UploadCloud, FileCheck2, X, Shield, Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { doc, collection, writeBatch } from 'firebase/firestore';
+import { extractMedicalTestsFromPrescription } from '@/ai/flows/extract-medical-tests-from-prescription';
+import { generateMedicalNecessityAnalysis } from '@/ai/flows/generate-medical-necessity-analysis';
+import { generateAnalysisSummary } from '@/ai/flows/generate-analysis-summary';
+
+const toBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = (error) => reject(error);
+  });
 
 export function UploadForm() {
   const router = useRouter();
+  const { toast } = useToast();
+  const { user } = useUser();
+  const firestore = useFirestore();
+
   const [files, setFiles] = useState<File[]>([]);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [age, setAge] = useState('');
+  const [gender, setGender] = useState('');
+  const [symptoms, setSymptoms] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
-    // For now, we only handle one file
     setFiles(acceptedFiles.slice(0, 1));
   }, []);
 
@@ -51,31 +69,123 @@ export function UploadForm() {
     setFiles([]);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (files.length === 0) {
-      alert('Please upload a prescription file.');
+
+    if (!user) {
+      toast({
+        title: 'Authentication Required',
+        description: 'You need to be logged in to analyze a prescription.',
+        variant: 'destructive',
+      });
+      router.push('/login');
       return;
     }
+
+    if (files.length === 0) {
+      toast({
+        title: 'No File Uploaded',
+        description: 'Please upload a prescription file.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
     setIsUploading(true);
 
-    // Simulate upload progress
-    const progressInterval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(progressInterval);
-          return 95;
-        }
-        return prev + 10;
-      });
-    }, 100);
+    try {
+      const file = files[0];
+      const prescriptionDataUri = await toBase64(file);
 
-    // Simulate analysis and redirect
-    setTimeout(() => {
-      clearInterval(progressInterval);
-      setUploadProgress(100);
-      router.push('/processing');
-    }, 2000);
+      // 1. Extract tests from prescription
+      const extractionResult = await extractMedicalTestsFromPrescription({
+        prescriptionDataUri,
+        age: parseInt(age, 10),
+        gender: gender,
+        symptoms: symptoms,
+      });
+
+      if (!extractionResult.extractedTests || extractionResult.extractedTests.length === 0) {
+        toast({
+          title: 'Analysis Failed',
+          description: 'Could not extract any medical tests from the uploaded document. Please try another file.',
+          variant: 'destructive',
+        });
+        setIsUploading(false);
+        return;
+      }
+      
+      const tests = extractionResult.extractedTests.map(t => t.testName);
+
+      // 2. Generate necessity analysis for each test
+      const analysisItems = await generateMedicalNecessityAnalysis({
+        tests,
+        age: parseInt(age, 10),
+        gender: gender,
+        symptoms: symptoms,
+      });
+
+      // 3. Generate summary
+      const summaryResult = await generateAnalysisSummary({
+        analysisItems,
+        patientInfo: { age: parseInt(age, 10), gender: gender },
+      });
+
+      // 4. Save everything to Firestore in a batch
+      const batch = writeBatch(firestore);
+
+      const prescriptionRef = doc(collection(firestore, 'users', user.uid, 'prescriptions'));
+      const prescriptionData = {
+        id: prescriptionRef.id,
+        userId: user.uid,
+        uploadDateTime: new Date().toISOString(),
+        fileName: file.name,
+        fileType: file.type,
+        fileUrl: '', // NOTE: File storage not implemented in this version
+        status: 'Processed',
+        patientAge: parseInt(age, 10),
+        patientGender: gender,
+        patientSymptoms: symptoms,
+      };
+      batch.set(prescriptionRef, prescriptionData);
+      
+      const reportRef = doc(collection(firestore, 'users', user.uid, 'analysisReports'));
+      const reportData = {
+          id: reportRef.id,
+          userId: user.uid,
+          prescriptionId: prescriptionRef.id,
+          reportDateTime: new Date().toISOString(),
+          testCount: tests.length,
+          isSaved: false,
+          downloadUrl: '',
+          ...summaryResult,
+      };
+      batch.set(reportRef, reportData);
+
+      analysisItems.forEach((item) => {
+        const itemRef = doc(collection(reportRef, 'reportItems'));
+        const reportItemData = {
+          id: itemRef.id,
+          reportId: reportRef.id,
+          ...item,
+        };
+        batch.set(itemRef, reportItemData);
+      });
+
+      await batch.commit();
+      
+      // 5. Redirect to processing page, then to report
+      router.push(`/processing?reportId=${reportRef.id}`);
+
+    } catch (error) {
+      console.error('Analysis process failed:', error);
+      toast({
+        title: 'An Error Occurred',
+        description: 'The analysis process failed. Please try again.',
+        variant: 'destructive',
+      });
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -125,17 +235,12 @@ export function UploadForm() {
                       size="icon"
                       onClick={removeFile}
                       className="h-7 w-7"
+                      disabled={isUploading}
                     >
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
                 ))}
-                {isUploading && (
-                  <div className="mt-2 space-y-1">
-                     <Progress value={uploadProgress} className="w-full" />
-                     <p className="text-xs text-muted-foreground">Uploading...</p>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -143,19 +248,19 @@ export function UploadForm() {
           <div className="grid md:grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="age">Age</Label>
-              <Input id="age" type="number" placeholder="e.g. 45" required />
+              <Input id="age" type="number" placeholder="e.g. 45" required value={age} onChange={e => setAge(e.target.value)} disabled={isUploading} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="gender">Gender</Label>
-              <Select required>
+              <Select required value={gender} onValueChange={setGender} disabled={isUploading}>
                 <SelectTrigger id="gender">
                   <SelectValue placeholder="Select gender" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="male">Male</SelectItem>
-                  <SelectItem value="female">Female</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
-                  <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                  <SelectItem value="Male">Male</SelectItem>
+                  <SelectItem value="Female">Female</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                  <SelectItem value="Prefer not to say">Prefer not to say</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -167,6 +272,9 @@ export function UploadForm() {
               id="symptoms"
               placeholder="e.g. Persistent headache, lower back pain for 2 weeks..."
               rows={3}
+              value={symptoms}
+              onChange={e => setSymptoms(e.target.value)}
+              disabled={isUploading}
             />
           </div>
 
@@ -183,7 +291,7 @@ export function UploadForm() {
         </CardContent>
         <CardFooter>
           <Button type="submit" className="w-full" size="lg" disabled={isUploading}>
-            {isUploading ? 'Analyzing...' : 'Analyze Prescription'}
+            {isUploading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Analyzing...</> : 'Analyze Prescription'}
           </Button>
         </CardFooter>
       </Card>

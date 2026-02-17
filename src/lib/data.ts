@@ -1,28 +1,36 @@
-export type TestAnalysis = {
-  testName: string;
-  necessity: 'Necessary' | 'Optional' | 'Not Routinely Recommended';
-  evidenceLevel: 'High' | 'Moderate' | 'Low';
-  explanation: string;
-  whenNecessary: string;
-  watchfulWaiting: string;
-  alternatives: string;
-};
+export type PatientInfo = {
+  patientAge: number;
+  patientGender: string;
+}
 
-export type ReportData = {
+export type ReportItem = {
   id: string;
-  patientInfo: {
-    age: number;
-    gender: string;
-  };
-  riskSummary: {
-    overtestingRisk: 'Low' | 'Medium' | 'High';
-    costSavingEstimate: number;
-    medicalUrgency: 'Low' | 'Medium' | 'High';
-  };
-  analysis: TestAnalysis[];
+  reportId: string;
+  testName: string;
+  necessityBadge: 'Necessary' | 'Optional' | 'Not Routinely Recommended';
+  evidenceLevel: 'High' | 'Moderate' | 'Low';
+  decisionExplanation: string;
+  whenBecomesNecessary: string;
+  watchfulWaitingPossible: boolean;
+  lowerCostAlternative: string;
 };
 
-export const mockReport: ReportData = {
+export type AnalysisReport = {
+  id: string;
+  userId: string;
+  prescriptionId: string;
+  reportDateTime: string;
+  overallOvertestingRiskScore: number;
+  costSavingEstimate: number;
+  medicalUrgencyLevel: 'Low' | 'Medium' | 'High';
+  summaryVerdict: string;
+  downloadUrl: string;
+  isSaved: boolean;
+  testCount: number;
+};
+
+
+export const mockReport: any = {
   id: '12345',
   patientInfo: {
     age: 45,
