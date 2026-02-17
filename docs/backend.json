@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TestWise application. Stores core user information linked to their authentication.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity, typically provided by the authentication system (e.g., Firebase Auth UID)."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the user's information was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Prescription": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Prescription",
+      "type": "object",
+      "description": "Represents an uploaded prescription document by a user for analysis.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Prescription entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who uploaded this prescription. (Relationship: User 1:N Prescription)"
+        },
+        "uploadDateTime": {
+          "type": "string",
+          "description": "Timestamp when the prescription file was uploaded.",
+          "format": "date-time"
+        },
+        "fileUrl": {
+          "type": "string",
+          "description": "URL to the prescription file stored in cloud storage (e.g., Firebase Storage).",
+          "format": "uri"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original name of the uploaded prescription file."
+        },
+        "fileType": {
+          "type": "string",
+          "description": "MIME type of the uploaded file (e.g., 'image/jpeg', 'application/pdf')."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current processing status of the prescription (e.g., 'Uploaded', 'Processing', 'Processed', 'Failed')."
+        },
+        "patientAge": {
+          "type": "number",
+          "description": "Age of the patient as entered by the user."
+        },
+        "patientGender": {
+          "type": "string",
+          "description": "Gender of the patient as entered by the user (e.g., 'Male', 'Female', 'Other', 'Not Specified')."
+        },
+        "patientSymptoms": {
+          "type": "string",
+          "description": "Optional text description of the patient's symptoms as provided by the user."
+        },
+        "processingError": {
+          "type": "string",
+          "description": "Details of any error encountered during prescription processing, if the status is 'Failed'."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "uploadDateTime",
+        "fileUrl",
+        "fileName",
+        "fileType",
+        "status",
+        "patientAge",
+        "patientGender"
+      ]
+    },
+    "AnalysisReport": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AnalysisReport",
+      "type": "object",
+      "description": "Represents the comprehensive medical necessity analysis report generated for a user's prescription.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AnalysisReport entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who owns this report. (Relationship: User 1:N AnalysisReport)"
+        },
+        "prescriptionId": {
+          "type": "string",
+          "description": "Reference to the Prescription that this report is based on. (Relationship: Prescription 1:1 AnalysisReport)"
+        },
+        "reportDateTime": {
+          "type": "string",
+          "description": "Timestamp when the analysis report was generated.",
+          "format": "date-time"
+        },
+        "overallOvertestingRiskScore": {
+          "type": "number",
+          "description": "An aggregated score indicating the overall risk of overtesting based on the prescription analysis."
+        },
+        "costSavingEstimate": {
+          "type": "number",
+          "description": "An estimated monetary value of potential cost savings if unnecessary tests are avoided."
+        },
+        "medicalUrgencyLevel": {
+          "type": "string",
+          "description": "An overall assessment of the medical urgency for the tests in the prescription (e.g., 'Low', 'Moderate', 'High')."
+        },
+        "summaryVerdict": {
+          "type": "string",
+          "description": "A concise summary of the overall findings of the medical necessity analysis."
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "URL to the downloadable PDF version of the complete report.",
+          "format": "uri"
+        },
+        "isSaved": {
+          "type": "boolean",
+          "description": "A flag indicating if the user has marked this report as saved for quick access in their dashboard."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "prescriptionId",
+        "reportDateTime",
+        "overallOvertestingRiskScore",
+        "costSavingEstimate",
+        "medicalUrgencyLevel",
+        "summaryVerdict",
+        "downloadUrl",
+        "isSaved"
+      ]
+    },
+    "ReportItem": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ReportItem",
+      "type": "object",
+      "description": "Represents the detailed analysis for a single diagnostic test within an AnalysisReport.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ReportItem entity."
+        },
+        "reportId": {
+          "type": "string",
+          "description": "Reference to the AnalysisReport this item belongs to. (Relationship: AnalysisReport 1:N ReportItem)"
+        },
+        "testName": {
+          "type": "string",
+          "description": "The name of the diagnostic test (e.g., 'MRI Brain', 'Blood Glucose Test')."
+        },
+        "necessityBadge": {
+          "type": "string",
+          "description": "The necessity status badge for the test (e.g., 'Necessary', 'Optional', 'Not Routinely Recommended')."
+        },
+        "evidenceLevel": {
+          "type": "string",
+          "description": "The strength of evidence backing the necessity decision (e.g., 'High', 'Moderate', 'Low')."
+        },
+        "decisionExplanation": {
+          "type": "string",
+          "description": "A detailed explanation for the medical necessity decision for this specific test."
+        },
+        "whenBecomesNecessary": {
+          "type": "string",
+          "description": "Information on specific conditions or symptoms under which the test would become necessary."
+        },
+        "watchfulWaitingPossible": {
+          "type": "boolean",
+          "description": "Indicates if a 'watchful waiting' approach is a medically acceptable alternative for this test."
+        },
+        "lowerCostAlternative": {
+          "type": "string",
+          "description": "Description of any medically sound, lower-cost alternative tests or approaches."
+        },
+        "clinicalGuidelineIds": {
+          "type": "array",
+          "description": "References to ClinicalGuideline entities that support the decision for this test. (Relationship: ClinicalGuideline N:N ReportItem)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "reportId",
+        "testName",
+        "necessityBadge",
+        "evidenceLevel",
+        "decisionExplanation",
+        "whenBecomesNecessary",
+        "watchfulWaitingPossible",
+        "clinicalGuidelineIds"
+      ]
+    },
+    "ClinicalGuideline": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ClinicalGuideline",
+      "type": "object",
+      "description": "Represents a reference entry for global clinical guidelines used in the necessity analysis.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ClinicalGuideline entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The official name of the clinical guideline (e.g., 'WHO Essential Diagnostics List')."
+        },
+        "version": {
+          "type": "string",
+          "description": "The version or edition of the guideline (e.g., '2023 Edition')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the guideline's scope and purpose."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "description": "Optional URL to the original, full text of the clinical guideline document.",
+          "format": "uri"
+        },
+        "lastUpdated": {
+          "type": "string",
+          "description": "Timestamp indicating when this guideline entry was last updated in the system or when the guideline was published.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "description",
+        "lastUpdated"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores core profile information for each user. The document ID (`userId`) will match the Firebase Authentication UID. This is private data, accessible only by the owning user."
+        }
+      },
+      {
+        "path": "/users/{userId}/prescriptions/{prescriptionId}",
+        "definition": {
+          "entityName": "Prescription",
+          "schema": {
+            "$ref": "#/backend/entities/Prescription"
+          },
+          "description": "Contains prescription documents uploaded by a specific user. Each document includes a denormalized 'userId' field for authorization independence, ensuring only the owner can access their prescriptions.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user who owns this prescription (matches Firebase Auth UID)."
+            },
+            {
+              "name": "prescriptionId",
+              "description": "The unique ID of the prescription document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/analysisReports/{reportId}",
+        "definition": {
+          "entityName": "AnalysisReport",
+          "schema": {
+            "$ref": "#/backend/entities/AnalysisReport"
+          },
+          "description": "Stores the generated medical necessity analysis reports for a user's prescriptions. Each report document includes a denormalized 'userId' field for authorization independence, ensuring only the owner can access their reports.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user who owns this analysis report."
+            },
+            {
+              "name": "reportId",
+              "description": "The unique ID of the analysis report."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/analysisReports/{reportId}/reportItems/{reportItemId}",
+        "definition": {
+          "entityName": "ReportItem",
+          "schema": {
+            "$ref": "#/backend/entities/ReportItem"
+          },
+          "description": "Stores detailed analysis items for individual diagnostic tests within an AnalysisReport. Each report item document includes a denormalized 'userId' field (in addition to 'reportId') for authorization independence, allowing direct access control based on user ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user who owns the parent analysis report and this report item."
+            },
+            {
+              "name": "reportId",
+              "description": "The unique ID of the parent analysis report."
+            },
+            {
+              "name": "reportItemId",
+              "description": "The unique ID of the individual report item (diagnostic test analysis)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/clinicalGuidelines/{guidelineId}",
+        "definition": {
+          "entityName": "ClinicalGuideline",
+          "schema": {
+            "$ref": "#/backend/entities/ClinicalGuideline"
+          },
+          "description": "Contains global, publicly readable reference data for clinical guidelines used in the analysis. This collection is accessible to all authenticated users for lookup purposes.",
+          "params": [
+            {
+              "name": "guidelineId",
+              "description": "The unique ID of the clinical guideline."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to be secure, scalable, and debuggable, adhering strictly to the CORE DESIGN PRINCIPLES and DESIGN STRATEGY MANDATES. \n\n**Authorization Independence (CRITICAL):**\nThis design primarily achieves Authorization Independence by denormalizing ownership information (`userId`) into every document that requires user-specific access. \n*   For `Prescription` documents stored under `/users/{userId}/prescriptions/{prescriptionId}`, the `userId` field within the document explicitly links it to the owner, matching the `{userId}` wildcard in the path. This eliminates any need for `get()` calls to parent documents (e.g., the `User` profile) in security rules to determine ownership.\n*   Similarly, for `AnalysisReport` documents at `/users/{userId}/analysisReports/{reportId}`, the `userId` field is denormalized within each report. This allows direct authorization checks like `request.auth.uid == resource.data.userId` without relying on `get()` to the parent `User` or `Prescription`.\n*   Crucially, for `ReportItem` documents, which are subcollections of `AnalysisReport` (`/users/{userId}/analysisReports/{reportId}/reportItems/{reportItemId}`), the `userId` will also be denormalized into each `ReportItem` document. Although the provided schema for `ReportItem` only includes `reportId`, the implementation mandates adding `userId` to it. This ensures that access to an individual `ReportItem` can be authorized atomically and independently, checking `request.auth.uid == resource.data.userId` directly on the `ReportItem` document without needing to `get()` its parent `AnalysisReport`.\n\nThis widespread denormalization of `userId` throughout all user-owned data collections (`prescriptions`, `analysisReports`, `reportItems`) ensures that security rules are simple, efficient, and atomic, as they do not require cross-document reads.\n\n**QAPs (Rules are not Filters):**\nQueryability and Authorization (QAPs) are ensured through structural segregation and path-based ownership:\n*   **User-Owned Data:** All user-specific entities (`Prescription`, `AnalysisReport`, `ReportItem`) are nested under `/users/{userId}/`. This immediately scopes all `list` operations for these collections to the authenticated user (`request.auth.uid`). A query like `db.collection('users').doc(uid).collection('prescriptions')` naturally retrieves only the current user's prescriptions, making authorization rules trivial (e.g., `allow list: if request.auth.uid == userId`). The denormalized `userId` field within each document further strengthens this by allowing `where('userId', '==', request.auth.uid)` to be directly and securely applied to `list` operations if a flatter structure were ever considered, though the nested path is preferred for strong ownership.\n*   **Global Data:** The `ClinicalGuideline` collection is a top-level collection (`/clinicalGuidelines`). This collection has a uniform security posture (publicly readable by all authenticated users), allowing for simple `allow list: if request.auth.uid != null` rules without filtering concerns.\n\n**Other Principles Adhered To:**\n*   **Structural Segregation:** Data with different security requirements is kept in separate collections (e.g., global `clinicalGuidelines` vs. user-specific `prescriptions`).\n*   **Access Modeling:** Path-based ownership (`/users/{userId}/...`) is consistently used for all private, user-owned data. Global, publicly readable data uses a top-level collection.\n*   **Data Clarity:** Wildcards are descriptive (`{userId}`, `{prescriptionId}`, `{reportId}`, `{reportItemId}`, `{guidelineId}`). The `status` field in `Prescription` models explicit state. Owners are consistently identified by `userId`.\n\nThis structure provides a robust foundation for the TestWise application, ensuring secure, scalable, and easily auditable access control."
+  }
+}

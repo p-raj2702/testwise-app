@@ -1,0 +1,187 @@
+/**
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model. All user-generated data,
+ * including prescriptions and analysis reports, is private and accessible only
+ * to the user who created it. This is achieved by nesting all user data within
+ * a user-specific document tree.
+ *
+ * Data Structure:
+ * All private user data is hierarchically organized under the path `/users/{userId}`.
+ * This structure ensures that queries for a user's data are naturally scoped and secure.
+ * A top-level collection, `/clinicalGuidelines`, stores global, read-only data
+ * that is accessible to all authenticated users.
+ *
+ * Key Security Decisions:
+ * - User Isolation: A user can only ever access documents within their own
+ *   `/users/{userId}` data tree. Cross-user access is strictly forbidden.
+ * - No User Listing: It is not possible for any client to list all documents in
+ *   the top-level `/users` collection.
+ * - Read-Only Global Data: The `/clinicalGuidelines` collection is configured to be
+ *   read-only for all clients, preventing any modification of this shared reference data.
+ * - Account Deletion: Deleting a user's root profile document (`/users/{userId}`) is
+ *   disallowed through security rules as a safety precaution. This should be handled
+ *   by a trusted server process.
+ *
+ * Denormalization for Authorization:
+ * To ensure fast and secure authorization checks, an ownership field (e.g., `userId`)
+ * is denormalized (copied) onto every user-specific document (`Prescription`,
+ * `AnalysisReport`, `ReportItem`). This allows rules to validate ownership by checking
+ * a field on the document itself, avoiding slow and costly `get()` calls to parent
+ * documents. For example, a rule on a `ReportItem` can directly verify
+ * `resource.data.userId == request.auth.uid`.
+ *
+ * Structural Segregation:
+ * The data model separates private user data from public data by using different
+ * collection paths. All private data lives under `/users/{userId}/...`, while the
+ * globally readable `clinicalGuidelines` data lives in its own top-level collection.
+ * This segregation simplifies security rules and improves query performance.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId.
+     * This is the fundamental check for document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Verifies that a document already exists in Firestore.
+     * Used in update/delete operations to prevent acting on non-existent data.
+     */
+    function isExistingDocument() {
+      return resource != null;
+    }
+
+    /**
+     * Combines ownership check with an existence check.
+     * Standard function for all update and delete operations on owned documents.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && isExistingDocument();
+    }
+
+    /**
+     * Validates that an incoming document has a 'userId' field that
+     * correctly matches the owner's UID.
+     * This enforces relational integrity on create.
+     */
+    function hasCorrectOwnerFieldOnCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Validates that the 'userId' field on a document is not being changed.
+     * This enforces immutability of the ownership link on update.
+     */
+    function ownerFieldIsImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * Validates that the 'id' field on a document is not being changed.
+     * Enforces immutability of the primary identifier on a user profile.
+     */
+    function idFieldIsImmutable() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    /**
+     * @description A user can create their own profile, and can read and update it.
+     *   Listing all users or deleting a profile is forbidden.
+     * @path /users/{userId}
+     * @allow (create) A new user ('user123') creating their own document at `/users/user123`.
+     * @deny (get) User 'abc' trying to read the profile of user 'xyz'.
+     * @deny (list) Any user trying to get a list of all users.
+     * @principle Enforces self-creation and strict ownership of a user's root document.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && idFieldIsImmutable();
+      allow delete: if false;
+
+      /**
+       * @description A user can create, read, update, and delete their own prescriptions.
+       * @path /users/{userId}/prescriptions/{prescriptionId}
+       * @allow (create) User 'user123' creating a new prescription document under their own path.
+       * @deny (update) User 'abc' trying to modify a prescription belonging to user 'user123'.
+       * @principle Restricts access to a user's own data tree using path-based security.
+       */
+      match /prescriptions/{prescriptionId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasCorrectOwnerFieldOnCreate(userId);
+        allow update: if isExistingOwner(userId) && ownerFieldIsImmutable();
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description A user can create, read, update, and delete their own analysis reports.
+       * @path /users/{userId}/analysisReports/{reportId}
+       * @allow (list) User 'user123' listing all reports in their own collection.
+       * @deny (get) An unauthenticated user trying to read any report.
+       * @principle Restricts access to a user's own data tree using path-based security.
+       */
+      match /analysisReports/{reportId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasCorrectOwnerFieldOnCreate(userId);
+        allow update: if isExistingOwner(userId) && ownerFieldIsImmutable();
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description A user can access the detailed items within their own analysis report.
+         *   This rule assumes the `userId` is denormalized onto each report item for
+         *   secure, independent authorization.
+         * @path /users/{userId}/analysisReports/{reportId}/reportItems/{reportItemId}
+         * @allow (get) User 'user123' reading a specific item from one of their reports.
+         * @deny (delete) User 'abc' trying to delete an item from user 'user123's report.
+         * @principle Enforces ownership on a nested subcollection using denormalized data.
+         */
+        match /reportItems/{reportItemId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && hasCorrectOwnerFieldOnCreate(userId);
+          allow update: if isExistingOwner(userId) && ownerFieldIsImmutable();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+
+    /**
+     * @description Provides public, read-only access to global clinical guidelines for all
+     *   authenticated users. No client-side modifications are permitted.
+     * @path /clinicalGuidelines/{guidelineId}
+     * @allow (get, list) Any authenticated user reading guideline documents.
+     * @deny (create, update, delete) Any user trying to modify the guideline data.
+     * @principle Provides public read access for reference data while prohibiting client-side modification.
+     */
+    match /clinicalGuidelines/{guidelineId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
