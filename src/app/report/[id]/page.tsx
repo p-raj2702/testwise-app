@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -51,13 +52,14 @@ const riskColorMap = {
   High: 'bg-red-100 text-red-800 border-red-200',
 };
 
-export default function ReportPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function ReportPage() {
+  const params = useParams();
+  const id = params.id as string;
   const { user } = useUser();
   const firestore = useFirestore();
 
   const reportRef = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !id) return null;
     return doc(firestore, 'users', user.uid, 'analysisReports', id);
   }, [firestore, user, id]);
 
