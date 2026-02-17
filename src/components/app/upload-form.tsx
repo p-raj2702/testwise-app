@@ -167,6 +167,7 @@ export function UploadForm() {
         const reportItemData = {
           id: itemRef.id,
           reportId: reportRef.id,
+          userId: user.uid,
           ...item,
         };
         batch.set(itemRef, reportItemData);

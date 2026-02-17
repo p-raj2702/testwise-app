@@ -19,7 +19,7 @@ const GenerateMedicalNecessityAnalysisInputSchema = z.object({
 });
 export type GenerateMedicalNecessityAnalysisInput = z.infer<typeof GenerateMedicalNecessityAnalysisInputSchema>;
 
-const TestNecessityAnalysisSchema = z.object({
+export const TestNecessityAnalysisSchema = z.object({
   testName: z.string().describe('The exact name of the medical test analyzed.'),
   necessityBadge: z.enum(['Necessary', 'Optional', 'Not Routinely Recommended']).describe('The medical necessity of the test based on clinical guidelines.'),
   evidenceLevel: z.enum(['High', 'Moderate', 'Low']).describe('The level of evidence (High, Moderate, or Low) supporting the necessity decision for the test.'),
@@ -29,7 +29,7 @@ const TestNecessityAnalysisSchema = z.object({
   lowerCostAlternative: z.string().describe("Description of any medically sound, lower-cost alternative tests or approaches. If none, state 'None'.")
 });
 
-const GenerateMedicalNecessityAnalysisOutputSchema = z.array(TestNecessityAnalysisSchema);
+export const GenerateMedicalNecessityAnalysisOutputSchema = z.array(TestNecessityAnalysisSchema);
 export type GenerateMedicalNecessityAnalysisOutput = z.infer<typeof GenerateMedicalNecessityAnalysisOutputSchema>;
 
 export async function generateMedicalNecessityAnalysis(
@@ -71,6 +71,9 @@ const generateMedicalNecessityAnalysisFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await medicalNecessityAnalysisPrompt(input);
-    return output!;
+    if (!output) {
+      throw new Error('Failed to generate medical necessity analysis.');
+    }
+    return output;
   }
 );

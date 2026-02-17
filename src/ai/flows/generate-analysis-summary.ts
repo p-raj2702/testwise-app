@@ -11,10 +11,13 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { GenerateMedicalNecessityAnalysisOutput } from './generate-medical-necessity-analysis';
+import {
+  GenerateMedicalNecessityAnalysisOutput,
+  GenerateMedicalNecessityAnalysisOutputSchema,
+} from './generate-medical-necessity-analysis';
 
 const GenerateAnalysisSummaryInputSchema = z.object({
-  analysisItems: z.custom<GenerateMedicalNecessityAnalysisOutput>(),
+  analysisItems: GenerateMedicalNecessityAnalysisOutputSchema,
   patientInfo: z.object({
     age: z.number().int().positive().describe('The age of the patient.'),
     gender: z.string().describe('The gender of the patient.'),

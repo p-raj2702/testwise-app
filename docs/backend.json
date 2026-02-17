@@ -183,6 +183,10 @@
           "type": "string",
           "description": "Reference to the AnalysisReport this item belongs to. (Relationship: AnalysisReport 1:N ReportItem)"
         },
+        "userId": {
+          "type": "string",
+          "description": "Denormalized reference to the User who owns this report item, for security rule enforcement."
+        },
         "testName": {
           "type": "string",
           "description": "The name of the diagnostic test (e.g., 'MRI Brain', 'Blood Glucose Test')."
@@ -222,6 +226,7 @@
       "required": [
         "id",
         "reportId",
+        "userId",
         "testName",
         "necessityBadge",
         "evidenceLevel",
