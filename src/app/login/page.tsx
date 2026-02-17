@@ -40,7 +40,6 @@ export default function LoginPage() {
       await signInWithEmailAndPassword(auth, email, password);
       // onAuthStateChanged will handle the redirect via the useEffect
     } catch (error: any) {
-      console.error(error);
       let description = 'An unexpected error occurred.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         description = 'Invalid email or password. Please try again.';
