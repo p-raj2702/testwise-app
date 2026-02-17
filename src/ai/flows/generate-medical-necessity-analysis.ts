@@ -21,8 +21,6 @@ const GenerateMedicalNecessityAnalysisInputSchema = z.object({
 export type GenerateMedicalNecessityAnalysisInput = z.infer<typeof GenerateMedicalNecessityAnalysisInputSchema>;
 
 
-export type { GenerateMedicalNecessityAnalysisOutput };
-
 export async function generateMedicalNecessityAnalysis(
   input: GenerateMedicalNecessityAnalysisInput
 ): Promise<GenerateMedicalNecessityAnalysisOutput> {
