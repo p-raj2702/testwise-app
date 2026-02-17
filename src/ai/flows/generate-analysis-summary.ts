@@ -14,7 +14,7 @@ import { z } from 'genkit';
 import {
   GenerateMedicalNecessityAnalysisOutput,
   GenerateMedicalNecessityAnalysisOutputSchema,
-} from './generate-medical-necessity-analysis';
+} from '@/ai/schemas';
 
 const GenerateAnalysisSummaryInputSchema = z.object({
   analysisItems: GenerateMedicalNecessityAnalysisOutputSchema,
