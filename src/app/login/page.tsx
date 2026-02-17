@@ -60,6 +60,7 @@ export default function LoginPage() {
         title: 'Login Failed',
         description: description,
       });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -85,11 +86,12 @@ export default function LoginPage() {
         setDocumentNonBlocking(userRef, userData, { merge: true });
       }
       // The `useUser` hook will detect the new user and redirect to the dashboard.
-    } catch (error) {
+    } catch (error: any) {
+      console.error("Google Sign-In Error: ", error);
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Failed',
-        description: 'Could not sign in with Google. Please try again.',
+        description: error.message || 'Could not sign in with Google. Please try again.',
       });
       setIsSubmitting(false);
     }
