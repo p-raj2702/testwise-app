@@ -10,6 +10,10 @@
           "type": "string",
           "description": "Unique identifier for the User entity, typically provided by the authentication system (e.g., Firebase Auth UID)."
         },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
         "email": {
           "type": "string",
           "description": "The user's email address.",
