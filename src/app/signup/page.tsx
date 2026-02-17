@@ -3,8 +3,13 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
+import {
+  createUserWithEmailAndPassword,
+  updateProfile,
+  GoogleAuthProvider,
+  signInWithPopup,
+} from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -15,8 +20,14 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth, useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import {
+  useAuth,
+  useUser,
+  useFirestore,
+  setDocumentNonBlocking,
+} from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { ChromeIcon } from 'lucide-react';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -40,7 +51,11 @@ export default function SignupPage() {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
 
       if (userCredential.user) {
         await updateProfile(userCredential.user, { displayName: fullName });
@@ -53,7 +68,7 @@ export default function SignupPage() {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-        
+
         setDocumentNonBlocking(userRef, userData, { merge: true });
       }
       // onAuthStateChanged will handle the redirect via the useEffect
@@ -63,7 +78,8 @@ export default function SignupPage() {
       if (error.code === 'auth/email-already-in-use') {
         description = 'This email address is already in use.';
       } else if (error.code === 'auth/weak-password') {
-        description = 'The password is too weak. Please use at least 6 characters.';
+        description =
+          'The password is too weak. Please use at least 6 characters.';
       }
       toast({
         variant: 'destructive',
@@ -74,12 +90,43 @@ export default function SignupPage() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setIsSubmitting(true);
+    const provider = new GoogleAuthProvider();
+    try {
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userRef = doc(firestore, 'users', user.uid);
+      const userDoc = await getDoc(userRef);
+
+      if (!userDoc.exists()) {
+        const userData = {
+          id: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setDocumentNonBlocking(userRef, userData, { merge: true });
+      }
+      // The `useUser` hook will detect the new user and redirect to the dashboard.
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-In Failed',
+        description: 'Could not sign in with Google. Please try again.',
+      });
+      setIsSubmitting(false);
+    }
+  };
+
   if (isUserLoading || user) {
     return (
-        <div className="flex items-center justify-center py-12 px-4">
-          <p>Loading...</p>
-        </div>
-      );
+      <div className="flex items-center justify-center py-12 px-4">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   return (
@@ -95,15 +142,15 @@ export default function SignupPage() {
           <form onSubmit={handleSignup}>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                  <Label htmlFor="full-name">Full name</Label>
-                  <Input 
-                    id="full-name" 
-                    placeholder="John Doe" 
-                    required 
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    disabled={isSubmitting}
-                  />
+                <Label htmlFor="full-name">Full name</Label>
+                <Input
+                  id="full-name"
+                  placeholder="John Doe"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  disabled={isSubmitting}
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
@@ -119,13 +166,13 @@ export default function SignupPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="password">Password</Label>
-                <Input 
-                    id="password" 
-                    type="password" 
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={isSubmitting}
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={isSubmitting}
                 />
               </div>
               <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -133,6 +180,26 @@ export default function SignupPage() {
               </Button>
             </div>
           </form>
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <span className="w-full border-t" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-background px-2 text-muted-foreground">
+                Or continue with
+              </span>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="w-full"
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isSubmitting}
+          >
+            <ChromeIcon className="mr-2 h-4 w-4" />
+            Sign Up with Google
+          </Button>
           <div className="mt-4 text-center text-sm">
             Already have an account?{' '}
             <Link href="/login" className="underline">
